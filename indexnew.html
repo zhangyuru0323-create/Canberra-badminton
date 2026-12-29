@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>堪培拉羽毛球周表</title>
+<meta name="claude:search" content="堪培拉羽毛球俱乐部一周时间表。按星期查看各场次的时间、地点和价格，点开有官网和地图链接。可按区域和关键字筛选。Canberra badminton weekly timetable.">
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#17231d;--sub:#5d6b63;--line:#dde3de;--acc:#0b7a53;--warn:#fff2d6;--warnink:#6b4a00}
+@media (prefers-color-scheme:dark){:root{--bg:#101512;--card:#1a211d;--ink:#e8efe9;--sub:#9daaa2;--line:#2c3630;--acc:#4fd1a0;--warn:#3a2f14;--warnink:#ffe0a0}}
+*{box-sizing:border-box}
+body{margin:0;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;padding:20px}
+a{color:var(--acc)}
+h1{margin:0 0 4px;font-size:24px}
+  .leaf-mark{position:absolute;right:20px;top:17px;width:32px;height:32px;display:grid;place-items:center;color:#20a45c;background:#e4f7e9;border-radius:50%;font-size:21px;line-height:1}
+p{margin:6px 0}
+.sub{color:var(--sub)}
+.note{background:var(--warn);color:var(--warnink);border-radius:8px;padding:10px 14px;margin:12px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+select,input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.wrap{overflow:auto;max-height:80vh;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.cal{display:flex;min-width:max-content;width:100%}
+.hours{position:sticky;left:0;z-index:3;background:var(--card);width:48px;flex:none}
+.col{border-left:1px solid var(--line)}
+.head{position:sticky;top:0;z-index:2;height:52px;width:100%;background:var(--card);border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;display:block}
+.head span{display:inline-block;min-width:26px;border-radius:13px;font-weight:700}
+.today .head span{background:#e5484d;color:#fff}
+.body{position:relative;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 60px)}
+.hour{position:absolute;right:6px;font-size:11px;color:var(--sub);transform:translateY(-50%)}
+.ev{position:absolute;overflow:hidden;text-align:left;border:0;border-left:4px solid var(--c);border-radius:6px;padding:3px;background:color-mix(in srgb,var(--c) 18%,var(--card));color:var(--ink);font:11px/1.3 system-ui,sans-serif;cursor:pointer}
+.ev b{display:block}
+.ev.off{opacity:.45;text-decoration:line-through}
+.now{position:absolute;left:0;right:0;height:2px;background:#e5484d;pointer-events:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:380px;width:92%}
+dialog::backdrop{background:#0008}
+button.tool{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+footer{margin-top:20px;color:var(--sub);font-size:13px}
+</style>
+</head>
+<body>
+  <span class="leaf-mark" role="img" aria-label="绿色小叶子">🌿</span>
+<h1>🏸 堪培拉羽毛球周表</h1>
+<p class="sub">点任意色块看价格、地址和链接；点日期只看那一天。灰色划线表示已知停场。资料查询日期：2026-12-30。</p>
+<div class="note"><b>现在是暑假，出门前一定先确认。</b>下面是平时的常规时间，很多俱乐部圣诞到一月停场，有些二月才恢复。</div>
+<p>想随时打：<a href="https://www.cbrbadminton.com.au/" target="_blank" rel="noopener">Canberra Badminton Centre</a>（27 Lithgow St, Fyshwick），官网写的是周一至五 10:00–24:00、周末 8:00–24:00。订场每小时 $35（10–17点）、$45（17–22点）、$25（22点后）。</p>
+<div class="bar">
+  <select id="area" aria-label="区域"><option value="">全部区域</option><option>市中心/内北</option><option>Belconnen</option><option>Gungahlin</option><option>内南</option><option>Tuggeranong/Weston</option></select>
+  <input id="q" type="search" placeholder="搜俱乐部或地点" aria-label="搜索">
+  <button class="tool" id="prev">‹ 上周</button><button class="tool" id="now">本周</button><button class="tool" id="next">下周 ›</button>
+  <button class="tool" id="mode">看一天</button>
+</div>
+<main class="wrap"><div class="cal" id="week"></div></main>
+<dialog id="dlg"></dialog>
+<footer>价格是单次费用，会员费另算。“未公布”表示查到的页面没有写。没有收录纯青少年训练。信息可能过时，以俱乐部回复为准。</footer>
+
+<script>
+// ===== 场地：名字、地址、区域 =====
+const V = {
+  anu:  ["ANU Sport Centre", "North Road, Acton ACT", "市中心/内北"],
+  uc:   ["UC 体育馆 (Building 4)", "University of Canberra, Bruce ACT", "Belconnen"],
+  kal:  ["UC High School Kaleen", "Baldwin Drive, Kaleen ACT", "Belconnen"],
+  bcc:  ["Belconnen Community Centre", "23 Swanson Court, Belconnen ACT", "Belconnen"],
+  lgc:  ["Lake Ginninderra College 一带", "Lake Ginninderra College, Belconnen ACT", "Belconnen"],
+  lyn:  ["Lyneham High School", "Lyneham High School, Lyneham ACT", "市中心/内北"],
+  amr:  ["Amaroo School", "Katherine Avenue, Amaroo ACT", "Gungahlin"],
+  gun:  ["Gungahlin College", "Gungahlin College, Gungahlin ACT", "Gungahlin"],
+  burg: ["Burgmann Anglican School (Valley)", "Burgmann Anglican School Valley Campus, Gungahlin ACT", "Gungahlin"],
+  tay:  ["Aunty Agnes Shea High School", "2 Sutherland Crescent, Taylor ACT", "Gungahlin"],
+  cgs:  ["Canberra Grammar School", "Monaro Crescent, Red Hill ACT", "内南"],
+  for_: ["Lancaster Hall, Forrest", "Lancaster Hall, Forrest ACT", "内南"],
+  str:  ["Mount Stromlo High School", "220 Badimara Street, Waramanga ACT", "Tuggeranong/Weston"],
+  eri:  ["Erindale Leisure Centre", "McBryde Crescent, Wanniassa ACT", "Tuggeranong/Weston"],
+  gre:  ["Tuggeranong Indoor Multi-Use Facility", "Soward Way, Greenway ACT", "Tuggeranong/Weston"]
+};
+const A = "https://badmintonact.org.au/";
+
+// ===== 俱乐部：价格、链接、备注 =====
+const C = {
+  anu:  ["ANU Badminton Club", "$8 网上订 / $10 现场", "https://anu-sport.com.au/Clubs/ANU-Badminton-Club", "前两次不用入会。ANU 学生会费：$30/学期或 $60/年。要提前订位。官网列出本周一(12/28)、周三(12/30)停场。"],
+  unity:["Unity Badminton Academy", "未公布", A+"unity-badminton-academy/", "偏训练型，报名前先问空位。"],
+  nth:  ["Northside", "会员 $10 / 访客 $17", A+"northside-badminton-club/", "年费 $80（页面标为 2027 价格）。公众假期不开。"],
+  nat:  ["National", "会员 $10 / 散客 $15", A+"national-badminton-club/", "年费 $40。散客需提前发短信或邮件报名。2027-02-01 恢复。"],
+  gbc:  ["Gungahlin Badminton Club", "会员 $8 / 访客 $15（旧资料）", A+"gungahlin-badminton-club/", "价格来自第三方网站，请向俱乐部确认。"],
+  sth:  ["Southside", "会员 $10 / 访客 $15", A+"southside-badminton-club/", "年费 $60。访客先联系。只打双打，自带球拍。2027 年 2 月恢复。"],
+  vet:  ["Veterans Badminton", "未公布", A+"veterans-badminton-club/", ""],
+  fast: ["Fast Feathers", "未公布", A+"fast-feathers-badminton-club/", "先联系确认有没有位置。"],
+  asp:  ["Aspire", "会员 $12 / 访客 $17", "https://www.revolutionise.com.au/aspire", "必须提前网上报名并付款。"],
+  conn: ["Connect Up 社交羽毛球", "金币捐款", "https://events.humanitix.com/social-badminton2", "面向 18–30 岁，可提供球拍和球，在 Humanitix 报名。"],
+  tvb:  ["Tuggeranong Vikings", "散客 $15", "https://www.vikings.com.au/badminton", "散客要是有经验的球员，先联系秘书。年费会员 $250。"],
+  pho:  ["Phoenix", "未公布", A+"phoenix-badminton-club/", "必须提前报名付款。"],
+  stdn: ["STDN", "未公布", A+"stdn-badminton-club/", ""],
+  bel:  ["Belconnen Badminton Club", "会员 $10 / 非会员 $14", A+"belconnen-badminton-club/", "年费 $50。网上买场次票。"],
+  cap:  ["Capital Junior（社交场）", "未公布", A+"capital-junior-badminton-club/", "这是青少年俱乐部办的社交场，先问成人能否参加。"],
+  cc:   ["社区中心社交场", "$8.50 / 优惠 $7.50", "https://crcs.com.au/events/event/social-badminton-2/", "到场登记即可。"],
+  woo:  ["Woo F. Sport", "会员 $12 / 非会员 $14", A+"woo-f-sport-badminton-club/", "年费 $30。欢迎初中级和留学生。"],
+  sing: ["Singha", "散客 $20", A+"singha-badminton-club/", "季度会员 $140。先联系确认位置。"],
+  eri:  ["Erindale Badminton Club", "未公布", A+"erindale-badminton-club/", ""],
+  cba:  ["Canberra Badminton Academy", "未公布", A+"canberra-badminton-academy/", "2026 年会员已满。"],
+  lion: ["Lions", "$14", A+"lions-badminton-club/", "欢迎散客。"],
+  sbc:  ["Social Badminton Canberra", "$17.50", A+"social-badminton-canberra/", "暂不收新会员，散客必须先联系。"],
+  ari:  ["Ari（成人社交场）", "未公布", A+"ari-junior-coaching-and-socials-club/", ""]
+};
+
+// ===== 场次：[星期(0=周一), 开始, 结束, 俱乐部, 场地, 补充说明] =====
+const S = [
+ [0,"06:30","08:00","unity","anu","中高级"],[0,"17:30","20:00","anu","anu"],[0,"19:00","21:00","nat","str"],[0,"19:30","21:30","gbc","amr"],[0,"20:15","22:15","nth","kal","仅会员"],
+ [1,"18:00","20:00","unity","anu","初级"],[1,"18:00","20:00","fast","amr"],[1,"19:30","21:30","sth","gre"],[1,"20:00","22:00","anu","anu"],[1,"20:00","22:00","vet","kal"],
+ [2,"06:30","08:00","unity","anu","中高级"],[2,"16:30","18:30","conn","bcc"],[2,"17:30","19:00","pho","eri","初学者"],[2,"19:00","21:00","asp","burg"],[2,"19:00","21:15","tvb","eri"],[2,"19:00","22:00","anu","anu"],[2,"19:30","21:30","gbc","gun"],
+ [3,"18:00","19:30","stdn","bcc"],[3,"18:00","20:00","cap","tay"],[3,"19:00","21:00","asp","cgs","俱乐部旧页面写到 21:30"],[3,"19:30","21:30","gbc","gun"],[3,"19:30","21:30","sth","gre"],[3,"19:30","21:30","pho","cgs"],[3,"19:45","21:45","nth","for_"],
+ [4,"06:30","08:00","unity","anu","中高级"],[4,"10:30","12:00","cc","bcc"],[4,"17:00","19:00","cba","bcc"],[4,"18:00","20:00","unity","anu","初学者"],[4,"18:00","20:00","cap","lgc","协会页未写场地，请先确认"],[4,"19:00","21:00","woo","uc"],[4,"19:00","21:00","sing","lyn"],[4,"19:00","21:00","eri","eri"],[4,"19:30","21:30","asp","burg"],[4,"20:00","22:00","anu","anu"],
+ [5,"11:00","13:00","conn","bcc"],[5,"12:30","14:30","unity","anu","初级"],[5,"14:00","17:00","anu","anu"],[5,"15:00","17:00","bel","kal"],[5,"18:00","20:00","asp","kal"],
+ [6,"09:00","11:00","sbc","uc"],[6,"10:00","12:00","woo","anu"],[6,"10:00","12:00","nth","kal"],[6,"10:45","12:45","lion","eri"],[6,"12:30","14:30","unity","anu","初学者"],[6,"13:00","14:30","ari","str"],[6,"15:00","17:00","pho","eri"],[6,"15:00","18:00","unity","uc","先确认空位"],[6,"15:30","17:30","asp","burg","初学者和家庭"],[6,"16:00","18:00","fast","amr"]
+];
+
+// ===== 已知停场：俱乐部: [开始日期, 结束日期] =====
+const OFF = {
+  nat: [["2026-12-15","2027-01-31"]],
+  sth: [["2026-11-11","2027-01-31"]],
+  nth: [["2026-12-21","2027-02-03"]],
+  anu: [["2026-12-28","2026-12-28"],["2026-12-30","2026-12-30"]]
+};
+
+// ===== 画日历 =====
+const DAYS = ["周一","周二","周三","周四","周五","周六","周日"];
+const COLORS = {"市中心/内北":"#2f7de1","Belconnen":"#8e5bd9","Gungahlin":"#e8862e","内南":"#2a9d63","Tuggeranong/Weston":"#d6457a"};
+const START = 6, END = 23, PX = 60;
+const $ = id => document.getElementById(id);
+const todayIdx = () => (new Date().getDay() + 6) % 7;
+const mins = t => +t.slice(0,2) * 60 + +t.slice(3);
+let offset = 0, single = innerWidth < 800, day = todayIdx(), shown = [];
+
+function dateOf(d){ const x = new Date(); x.setDate(x.getDate() - todayIdx() + d + offset * 7); return x; }
+const iso = x => x.getFullYear() + "-" + String(x.getMonth()+1).padStart(2,"0") + "-" + String(x.getDate()).padStart(2,"0");
+
+// 时间重叠的场次并排放
+function layout(list){
+  const ends = [];
+  list.sort((a,b) => mins(a.s[1]) - mins(b.s[1]));
+  list.forEach(e => {
+    let i = ends.findIndex(end => end <= mins(e.s[1]));
+    if (i < 0) i = ends.length;
+    ends[i] = mins(e.s[2]); e.lane = i;
+  });
+  return Math.max(1, ends.length);
+}
+
+function draw(){
+  const key = $("q").value.trim().toLowerCase();
+  const height = (END - START) * PX;
+  shown = [];
+  let html = `<div class="hours"><div class="head" style="cursor:default"></div><div style="position:relative;height:${height}px">` +
+    Array.from({length: END - START - 1}, (_, i) => `<span class="hour" style="top:${(i+1)*PX}px">${START+i+1}:00</span>`).join("") + `</div></div>`;
+  (single ? [day] : [0,1,2,3,4,5,6]).forEach(d => {
+    const date = dateOf(d), id = iso(date), isToday = id === iso(new Date());
+    const list = S.filter(s => {
+      const c = C[s[3]], v = V[s[4]];
+      return s[0] === d && (!$("area").value || v[2] === $("area").value) && (c[0]+v[0]+v[1]).toLowerCase().includes(key);
+    }).map(s => ({s, off: (OFF[s[3]] || []).some(r => id >= r[0] && id <= r[1])}));
+    const lanes = layout(list);
+    const events = list.map(e => {
+      const s = e.s, c = C[s[3]], v = V[s[4]];
+      shown.push(e);
+      return `<button class="ev ${e.off ? "off" : ""}" data-i="${shown.length-1}" style="--c:${COLORS[v[2]]};top:${(mins(s[1])/60-START)*PX}px;height:${(mins(s[2])-mins(s[1]))/60*PX-2}px;left:calc(${e.lane/lanes*100}% + 1px);width:calc(${100/lanes}% - 2px)"><b>${c[0]}</b>${s[1]}–${s[2]}${single ? `<br>${c[1]}<br>${v[0]}` : ""}</button>`;
+    }).join("");
+    const n = new Date(), top = (n.getHours() + n.getMinutes()/60 - START) * PX;
+    html += `<div class="col ${isToday ? "today" : ""}" style="flex:${lanes} 0 ${single ? lanes*76 : Math.max(80, lanes*42)}px">
+      <button class="head" data-d="${d}">${DAYS[d]} <span>${date.getDate()}</span><br><small>${date.getMonth()+1}月</small></button>
+      <div class="body" style="height:${height}px">${events}${isToday && top > 0 && top < height ? `<div class="now" style="top:${top}px"></div>` : ""}</div></div>`;
+  });
+  $("week").innerHTML = html;
+  $("mode").textContent = single ? "看一周" : "看一天";
+}
+
+$("week").onclick = ev => {
+  const h = ev.target.closest("[data-d]");
+  if (h) { day = +h.dataset.d; single = !single; return draw(); }
+  const b = ev.target.closest("[data-i]");
+  if (!b) return;
+  const e = shown[b.dataset.i], s = e.s, c = C[s[3]], v = V[s[4]];
+  const map = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(v[1]);
+  $("dlg").innerHTML = `<h3>${c[0]}</h3>
+    <p class="time">${DAYS[s[0]]} ${s[1]}–${s[2]}</p>
+    ${e.off ? '<p><span class="flag">这一天已知停场</span></p>' : ""}
+    <p>💰 ${c[1]}</p><p>📍 ${v[0]}<br>${v[1]}</p><p>${s[5] || ""} ${c[3]}</p>
+    <p><a href="${c[2]}" target="_blank" rel="noopener">俱乐部页面 ↗</a>　<a href="${map}" target="_blank" rel="noopener">地图 ↗</a></p>
+    <form method="dialog"><button class="tool">关闭</button></form>`;
+  $("dlg").showModal();
+};
+$("area").onchange = draw;
+$("q").oninput = draw;
+$("prev").onclick = () => { offset--; draw(); };
+$("next").onclick = () => { offset++; draw(); };
+$("now").onclick = () => { offset = 0; day = todayIdx(); draw(); };
+$("mode").onclick = () => { single = !single; draw(); };
+draw();
+setInterval(draw, 60000); // 每分钟刷新“现在”的红线和日期
+// 打开时滚到傍晚
+document.querySelector(".wrap").scrollTop = (16 - START) * PX;
+</script>
+</body>
+</html>
